@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="BigQuery Release Radar - Fetch, filter, and share Google BigQuery release notes and updates instantly.">
+    <title>BigQuery Release Radar</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='images/logo.jpg') }}" type="image/x-icon">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Background decorative glows -->
+        <div class="glow glow-1"></div>
+        <div class="glow glow-2"></div>
+        
+        <!-- Header Section -->
+        <header class="app-header">
+            <div class="header-content">
+                <div class="logo-area">
+                    <img src="{{ url_for('static', filename='images/logo.jpg') }}" alt="BigQuery Release Radar Logo" class="app-logo">
+                    <div class="title-meta">
+                        <h1>BigQuery Release Radar</h1>
+                        <p class="subtitle">Track Google Cloud BigQuery updates, search key changes, and share them on X instantly.</p>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <div id="last-updated-container" class="last-updated">
+                        <i class="fa-regular fa-clock"></i>
+                        <span>Syncing...</span>
+                    </div>
+                    <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                        <i id="refresh-icon" class="fa-solid fa-arrows-rotate"></i>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="app-main">
+            <!-- Search and Filter Bar -->
+            <section class="controls-section card-glass">
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input type="text" id="search-input" placeholder="Search release notes by keywords (e.g. VECTOR_SEARCH, performance, table)..." aria-label="Search release notes">
+                    <button id="clear-search-btn" class="clear-btn" style="display: none;"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="filter-group">
+                    <button class="filter-chip active" data-filter="all">All Updates <span class="badge" id="badge-all">0</span></button>
+                    <button class="filter-chip" data-filter="Feature">Features <span class="badge badge-feature" id="badge-feature">0</span></button>
+                    <button class="filter-chip" data-filter="Change">Changes <span class="badge badge-change" id="badge-change">0</span></button>
+                    <button class="filter-chip" data-filter="Deprecation">Deprecations <span class="badge badge-deprecation" id="badge-deprecation">0</span></button>
+                    <button class="filter-chip" data-filter="Other">Others <span class="badge badge-other" id="badge-other">0</span></button>
+                </div>
+            </section>
+
+            <!-- Status Indicator -->
+            <div id="status-message" class="status-message card-glass" style="display: none;">
+                <div class="spinner"></div>
+                <p id="status-text">Fetching latest release notes...</p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="empty-state card-glass" style="display: none;">
+                <i class="fa-solid fa-file-circle-question empty-icon"></i>
+                <h3>No Release Notes Found</h3>
+                <p>Try adjusting your filters or search keywords. You can also try refreshing the feed.</p>
+                <button id="reset-filters-btn" class="btn btn-secondary">Reset Search & Filters</button>
+            </div>
+
+            <!-- Release Notes Timeline Grid -->
+            <section id="notes-container" class="timeline-container">
+                <!-- Timeline items will be dynamically injected here -->
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>BigQuery Release Radar &copy; 2026. Made with Python Flask, BeautifulSoup, and plain HTML/CSS/JS. Feeds loaded from Google Cloud Platform.</p>
+        </footer>
+    </div>
+
+    <!-- Tweet Composer Modal -->
+    <div id="tweet-modal" class="modal-overlay" aria-hidden="true" role="dialog">
+        <div class="modal-box card-glass">
+            <div class="modal-header">
+                <h3><i class="fa-brands fa-x-twitter header-x-icon"></i> Share to X</h3>
+                <button class="modal-close" id="close-modal-btn" aria-label="Close modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="draft-meta">
+                    <span id="tweet-type-badge" class="type-badge-preview">Feature</span>
+                    <span id="tweet-date" class="tweet-date-preview">June 25, 2026</span>
+                </div>
+                
+                <div class="tweet-composer-container">
+                    <label for="tweet-textarea" class="sr-only">Tweet Content</label>
+                    <textarea id="tweet-textarea" maxlength="500" placeholder="What's happening?"></textarea>
+                    
+                    <!-- Character count bar -->
+                    <div class="composer-footer">
+                        <div class="character-counter">
+                            <svg class="progress-ring" width="30" height="30">
+                                <circle class="progress-ring-bg" stroke="#1d2d44" stroke-width="3" fill="transparent" r="12" cx="15" cy="15"/>
+                                <circle id="progress-circle" class="progress-ring-indicator" stroke="#00e5ff" stroke-width="3" fill="transparent" r="12" cx="15" cy="15"/>
+                            </svg>
+                            <span id="char-count">0 / 280</span>
+                        </div>
+                        <button id="auto-shorten-btn" class="btn btn-secondary btn-sm" title="Shorten text to fit limit">
+                            <i class="fa-solid fa-compress"></i> Shorten to Fit
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Helper hashtags to quickly append -->
+                <div class="tag-helper">
+                    <span class="helper-label">Add Tags:</span>
+                    <button class="tag-btn" data-tag="#BigQuery">#BigQuery</button>
+                    <button class="tag-btn" data-tag="#GoogleCloud">#GoogleCloud</button>
+                    <button class="tag-btn" data-tag="#GCP">#GCP</button>
+                    <button class="tag-btn" data-tag="#DataWarehouse">#DataWarehouse</button>
+                </div>
+
+                <div class="tweet-preview-section">
+                    <h4>Preview of post:</h4>
+                    <div class="tweet-preview-card">
+                        <div class="user-avatar">
+                            <i class="fa-solid fa-user-astronaut"></i>
+                        </div>
+                        <div class="tweet-preview-content">
+                            <div class="user-names">
+                                <span class="display-name">Cloud Architect</span>
+                                <span class="handle">@cloud_ninja</span>
+                            </div>
+                            <p id="tweet-preview-text" class="preview-text"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancel-tweet-btn" class="btn btn-secondary">Cancel</button>
+                <button id="publish-tweet-btn" class="btn btn-twitter">
+                    <i class="fa-brands fa-x-twitter"></i> Post to X
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Toast Notification -->
+    <div id="toast" class="toast" role="alert" aria-live="polite">
+        <i id="toast-icon" class="fa-solid fa-circle-check"></i>
+        <span id="toast-message">Action successful!</span>
+    </div>
+
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
